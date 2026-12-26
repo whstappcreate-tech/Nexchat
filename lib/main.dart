@@ -1,6 +1,12 @@
-import 'package:flutter/material.dart';
 
-void main() {
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp();
+
   runApp(const NexChatApp());
 }
 
@@ -33,6 +39,7 @@ class _NexChatAppState extends State<NexChatApp> {
       debugShowCheckedModeBanner: false,
       title: 'NEXCHAT',
       themeMode: themeMode,
+
       darkTheme: ThemeData.dark().copyWith(
         scaffoldBackgroundColor: const Color(0xFF080B14),
         colorScheme: const ColorScheme.dark(
@@ -40,6 +47,7 @@ class _NexChatAppState extends State<NexChatApp> {
           secondary: Color(0xFF7357FF),
         ),
       ),
+
       theme: ThemeData.light().copyWith(
         scaffoldBackgroundColor: const Color(0xFFF4F5FA),
         colorScheme: const ColorScheme.light(
@@ -47,6 +55,7 @@ class _NexChatAppState extends State<NexChatApp> {
           secondary: Color(0xFF7357FF),
         ),
       ),
+
       home: HomePage(
         profileName: profileName,
         onThemeChanged: changeTheme,
@@ -72,9 +81,21 @@ class HomePage extends StatelessWidget {
   });
 
   final List<Map<String, String>> chats = const [
-    {'name': 'Alex', 'message': 'Hey! Welcome to NEXCHAT', 'time': '08:30'},
-    {'name': 'John', 'message': 'How are you?', 'time': '08:15'},
-    {'name': 'Michael', 'message': 'See you soon!', 'time': 'Yesterday'},
+    {
+      'name': 'Alex',
+      'message': 'Hey! Welcome to NEXCHAT',
+      'time': '08:30'
+    },
+    {
+      'name': 'John',
+      'message': 'How are you?',
+      'time': '08:15'
+    },
+    {
+      'name': 'Michael',
+      'message': 'See you soon!',
+      'time': 'Yesterday'
+    },
   ];
 
   @override
@@ -92,7 +113,13 @@ class HomePage extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Search feature coming soon'),
+                ),
+              );
+            },
             icon: const Icon(Icons.search),
           ),
           IconButton(
@@ -114,6 +141,7 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
+
       body: Column(
         children: [
           Padding(
@@ -130,6 +158,7 @@ class HomePage extends StatelessWidget {
               ),
             ),
           ),
+
           Expanded(
             child: ListView.builder(
               itemCount: chats.length,
@@ -172,9 +201,16 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
+
       floatingActionButton: FloatingActionButton(
         backgroundColor: const Color(0xFF7357FF),
-        onPressed: () {},
+        onPressed: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('New Chat feature coming soon'),
+            ),
+          );
+        },
         child: const Icon(Icons.chat),
       ),
     );
@@ -234,6 +270,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ElevatedButton(
             onPressed: () {
               final name = controller.text.trim();
+
               if (name.isNotEmpty) {
                 widget.onProfileChanged(name);
                 setState(() {});
@@ -256,7 +293,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'Your privacy matters to NEXCHAT.\n\n'
           'Account security, password management '
           'and privacy controls will be connected '
-          'with Firebase in a future update.',
+          'with Firebase in future updates.',
         ),
         actions: [
           TextButton(
@@ -284,10 +321,11 @@ class _SettingsPageState extends State<SettingsPage> {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
+
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
-                    'Logout will be connected with Firebase.',
+                    'Firebase logout will be connected later.',
                   ),
                 ),
               );
@@ -320,10 +358,15 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       title: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.bold),
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+        ),
       ),
       subtitle: Text(subtitle),
-      trailing: const Icon(Icons.arrow_forward_ios, size: 15),
+      trailing: const Icon(
+        Icons.arrow_forward_ios,
+        size: 15,
+      ),
       onTap: onTap,
     );
   }
@@ -339,6 +382,7 @@ class _SettingsPageState extends State<SettingsPage> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
+
       body: ListView(
         children: [
           const SizedBox(height: 25),
@@ -433,7 +477,9 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ),
             title: const Text('Notifications'),
-            subtitle: const Text('Enable or disable notifications'),
+            subtitle: const Text(
+              'Enable or disable notifications',
+            ),
             value: notifications,
             activeThumbColor: const Color(0xFF7357FF),
             onChanged: (value) {

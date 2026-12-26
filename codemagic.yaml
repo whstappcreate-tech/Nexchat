@@ -1,16 +1,69 @@
+
 workflows:
   nexchat-android:
     name: NEXCHAT Android Build
     max_build_duration: 60
+
     environment:
       flutter: stable
+
     scripts:
       - name: Generate Android project
-        script: flutter create --platforms=android .
+        script: |
+          flutter create --org com.example --project-name nexchat --platforms=android .
+
+      - name: Copy Firebase configuration
+        script: |
+          mkdir -p android/app
+          cp google-services.json android/app/google-services.json
+
+      - name: Configure Firebase Gradle plugin
+        script: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("android/settings.gradle")
+          app = Path("android/app/build.gradle")
+          is_kts = False
+
+          if not settings.exists():
+              settings = Path("android/settings.gradle.kts")
+              is_kts = True
+
+          if not app.exists():
+              app = Path("android/app/build.gradle.kts")
+              is_kts = True
+
+          if not settings.exists() or not app.exists():
+              raise SystemExit("Android Gradle files not found")
+
+          s = settings.read_text()
+          a = app.read_text()
+
+          if "com.google.gms.google-services" not in s:
+              if is_kts:
+                  plugin = '    id("com.google.gms.google-services") version "4.4.2" apply false\n'
+              else:
+                  plugin = '    id "com.google.gms.google-services" version "4.4.2" apply false\n'
+              s = s.replace("plugins {", "plugins {\n" + plugin, 1)
+
+          if "com.google.gms.google-services" not in a:
+              if is_kts:
+                  plugin = '    id("com.google.gms.google-services")\n'
+              else:
+                  plugin = '    id "com.google.gms.google-services"\n'
+              a = a.replace("plugins {", "plugins {\n" + plugin, 1)
+
+          settings.write_text(s)
+          app.write_text(a)
+          print("Firebase Gradle plugin configured")
+          PY
+
       - name: Get dependencies
         script: flutter pub get
+
       - name: Build APK
         script: flutter build apk --debug
+
     artifacts:
       - build/app/outputs/flutter-apk/app-debug.apk
-      

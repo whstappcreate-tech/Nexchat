@@ -62,6 +62,12 @@ workflows:
       - name: Get dependencies
         script: flutter pub get
 
+      - name: Get Android SHA fingerprints
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew signingReport
+
       - name: Build APK
         script: flutter build apk --debug
 

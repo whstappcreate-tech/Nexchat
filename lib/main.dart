@@ -1,567 +1,333 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   await Firebase.initializeApp();
-
   runApp(const NexChatApp());
 }
 
-class NexChatApp extends StatefulWidget {
+class NexChatApp extends StatelessWidget {
   const NexChatApp({super.key});
-
-  @override
-  State<NexChatApp> createState() => _NexChatAppState();
-}
-
-class _NexChatAppState extends State<NexChatApp> {
-  ThemeMode themeMode = ThemeMode.dark;
-  String profileName = 'NEXCHAT User';
-
-  void changeTheme(bool isDark) {
-    setState(() {
-      themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
-    });
-  }
-
-  void changeName(String name) {
-    setState(() {
-      profileName = name;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'NEXCHAT',
-      themeMode: themeMode,
-
-      darkTheme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF080B14),
+      theme: ThemeData.dark().copyWith(
+        scaffoldBackgroundColor: const Color(0xFF101820),
         colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF7357FF),
-          secondary: Color(0xFF7357FF),
+          primary: Color(0xFF00C896),
         ),
       ),
+      home: const LoginPage(),
+    );
+  }
+}
 
-      theme: ThemeData.light().copyWith(
-        scaffoldBackgroundColor: const Color(0xFFF4F5FA),
-        colorScheme: const ColorScheme.light(
-          primary: Color(0xFF7357FF),
-          secondary: Color(0xFF7357FF),
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final phoneController = TextEditingController();
+  final otpController = TextEditingController();
+
+  String verificationId = '';
+  bool codeSent = false;
+  bool loading = false;
+  String message = '';
+
+  Future<void> sendOTP() async {
+    String phone = phoneController.text.trim();
+
+    if (phone.isEmpty) {
+      setState(() => message = 'Phone number එක ඇතුළත් කරන්න');
+      return;
+    }
+
+    // Sri Lankan number format
+    if (phone.startsWith('0')) {
+      phone = '+94${phone.substring(1)}';
+    } else if (!phone.startsWith('+')) {
+      phone = '+94$phone';
+    }
+
+    setState(() {
+      loading = true;
+      message = '';
+    });
+
+    try {
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: phone,
+        timeout: const Duration(seconds: 60),
+
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          try {
+            await FirebaseAuth.instance.signInWithCredential(credential);
+            if (mounted) {
+              setState(() => loading = false);
+              openHome();
+            }
+          } catch (e) {
+            if (mounted) {
+              setState(() {
+                loading = false;
+                message = 'Login අසාර්ථකයි: $e';
+              });
+            }
+          }
+        },
+
+        verificationFailed: (FirebaseAuthException e) {
+          if (mounted) {
+            setState(() {
+              loading = false;
+              message = e.message ?? 'Phone verification අසාර්ථකයි';
+            });
+          }
+        },
+
+        codeSent: (String id, int? resendToken) {
+          if (mounted) {
+            setState(() {
+              verificationId = id;
+              codeSent = true;
+              loading = false;
+              message = 'OTP Code එක ඇතුළත් කරන්න';
+            });
+          }
+        },
+
+        codeAutoRetrievalTimeout: (String id) {
+          verificationId = id;
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          loading = false;
+          message = 'දෝෂයක් ඇතිවුණා: $e';
+        });
+      }
+    }
+  }
+
+  Future<void> verifyOTP() async {
+    if (otpController.text.trim().isEmpty ||
+        verificationId.isEmpty) {
+      setState(() => message = 'OTP Code එක ඇතුළත් කරන්න');
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      message = '';
+    });
+
+    try {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: verificationId,
+        smsCode: otpController.text.trim(),
+      );
+
+      await FirebaseAuth.instance.signInWithCredential(credential);
+
+      if (mounted) {
+        setState(() => loading = false);
+        openHome();
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        setState(() {
+          loading = false;
+          message = e.message ?? 'OTP Code එක වැරදියි';
+        });
+      }
+    }
+  }
+
+  void openHome() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const HomePage()),
+    );
+  }
+
+  @override
+  void dispose() {
+    phoneController.dispose();
+    otpController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.chat_bubble,
+                  size: 85,
+                  color: Color(0xFF00C896),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'NEXCHAT',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 3,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Connect with everyone',
+                  style: TextStyle(color: Colors.white60),
+                ),
+                const SizedBox(height: 45),
+
+                if (!codeSent) ...[
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Phone Number'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      hintText: '07XXXXXXXX',
+                      prefixIcon: Icon(Icons.phone),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: loading ? null : sendOTP,
+                      child: const Text('SEND OTP'),
+                    ),
+                  ),
+                ] else ...[
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Enter OTP Code'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: otpController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: const InputDecoration(
+                      hintText: '6 digit code',
+                      prefixIcon: Icon(Icons.lock),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: loading ? null : verifyOTP,
+                      child: const Text('VERIFY & LOGIN'),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: loading
+                        ? null
+                        : () {
+                            setState(() {
+                              codeSent = false;
+                              otpController.clear();
+                              message = '';
+                            });
+                          },
+                    child: const Text('Change phone number'),
+                  ),
+                ],
+
+                const SizedBox(height: 20),
+                if (loading)
+                  const CircularProgressIndicator(),
+
+                if (message.isNotEmpty)
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFF00C896),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
-      ),
-
-      home: HomePage(
-        profileName: profileName,
-        onThemeChanged: changeTheme,
-        onProfileChanged: changeName,
-        isDark: themeMode == ThemeMode.dark,
       ),
     );
   }
 }
 
 class HomePage extends StatelessWidget {
-  final String profileName;
-  final Function(bool) onThemeChanged;
-  final Function(String) onProfileChanged;
-  final bool isDark;
-
-  const HomePage({
-    super.key,
-    required this.profileName,
-    required this.onThemeChanged,
-    required this.onProfileChanged,
-    required this.isDark,
-  });
-
-  final List<Map<String, String>> chats = const [
-    {
-      'name': 'Alex',
-      'message': 'Hey! Welcome to NEXCHAT',
-      'time': '08:30'
-    },
-    {
-      'name': 'John',
-      'message': 'How are you?',
-      'time': '08:15'
-    },
-    {
-      'name': 'Michael',
-      'message': 'See you soon!',
-      'time': 'Yesterday'
-    },
-  ];
+  const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101525),
-        foregroundColor: Colors.white,
-        title: const Text(
-          'NEXCHAT',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 2,
-          ),
-        ),
+        title: const Text('NEXCHAT'),
         actions: [
           IconButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Search feature coming soon'),
-                ),
-              );
-            },
-            icon: const Icon(Icons.search),
-          ),
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SettingsPage(
-                    profileName: profileName,
-                    isDark: isDark,
-                    onThemeChanged: onThemeChanged,
-                    onProfileChanged: onProfileChanged,
-                  ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.settings),
-            tooltip: 'Settings',
-          ),
-        ],
-      ),
-
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Messages',
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-              ),
-            ),
-          ),
-
-          Expanded(
-            child: ListView.builder(
-              itemCount: chats.length,
-              itemBuilder: (context, index) {
-                final chat = chats[index];
-
-                return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 8,
-                  ),
-                  leading: CircleAvatar(
-                    radius: 27,
-                    backgroundColor: const Color(0xFF7357FF),
-                    child: Text(
-                      chat['name']![0],
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 21,
-                      ),
-                    ),
-                  ),
-                  title: Text(
-                    chat['name']!,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  subtitle: Text(chat['message']!),
-                  trailing: Text(
-                    chat['time']!,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Colors.grey,
-                    ),
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              await FirebaseAuth.instance.signOut();
+              if (context.mounted) {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const LoginPage(),
                   ),
                 );
-              },
-            ),
-          ),
-        ],
-      ),
-
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF7357FF),
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('New Chat feature coming soon'),
-            ),
-          );
-        },
-        child: const Icon(Icons.chat),
-      ),
-    );
-  }
-}
-
-class SettingsPage extends StatefulWidget {
-  final String profileName;
-  final bool isDark;
-  final Function(bool) onThemeChanged;
-  final Function(String) onProfileChanged;
-
-  const SettingsPage({
-    super.key,
-    required this.profileName,
-    required this.isDark,
-    required this.onThemeChanged,
-    required this.onProfileChanged,
-  });
-
-  @override
-  State<SettingsPage> createState() => _SettingsPageState();
-}
-
-class _SettingsPageState extends State<SettingsPage> {
-  late bool darkMode;
-  bool notifications = true;
-
-  @override
-  void initState() {
-    super.initState();
-    darkMode = widget.isDark;
-  }
-
-  void editProfile() {
-    final controller = TextEditingController(
-      text: widget.profileName,
-    );
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit Profile'),
-        content: TextField(
-          controller: controller,
-          maxLength: 30,
-          decoration: const InputDecoration(
-            labelText: 'Your Name',
-            prefixIcon: Icon(Icons.person),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final name = controller.text.trim();
-
-              if (name.isNotEmpty) {
-                widget.onProfileChanged(name);
-                setState(() {});
-                Navigator.pop(dialogContext);
               }
             },
-            child: const Text('Save'),
           ),
         ],
       ),
-    );
-  }
-
-  void showPrivacy() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Privacy & Security'),
-        content: const Text(
-          'Your privacy matters to NEXCHAT.\n\n'
-          'Account security, password management '
-          'and privacy controls will be connected '
-          'with Firebase in future updates.',
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.check_circle,
+              color: Color(0xFF00C896),
+              size: 75,
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Welcome to NEXCHAT!',
+              style: TextStyle(fontSize: 23),
+            ),
+            const SizedBox(height: 12),
+            Text(user?.phoneNumber ?? ''),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void logout() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text(
-          'Are you sure you want to logout?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Firebase logout will be connected later.',
-                  ),
-                ),
-              );
-            },
-            child: const Text(
-              'Logout',
-              style: TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget settingsTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    Color iconColor = const Color(0xFF7357FF),
-  }) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 5,
-      ),
-      leading: CircleAvatar(
-        backgroundColor: iconColor.withValues(alpha: 0.15),
-        child: Icon(icon, color: iconColor),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      subtitle: Text(subtitle),
-      trailing: const Icon(
-        Icons.arrow_forward_ios,
-        size: 15,
-      ),
-      onTap: onTap,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF101525),
-        foregroundColor: Colors.white,
-        title: const Text(
-          'Settings',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-
-      body: ListView(
-        children: [
-          const SizedBox(height: 25),
-
-          Center(
-            child: Column(
-              children: [
-                const CircleAvatar(
-                  radius: 42,
-                  backgroundColor: Color(0xFF7357FF),
-                  child: Icon(
-                    Icons.person,
-                    size: 45,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  widget.profileName,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Text(
-                  'NEXCHAT Account',
-                  style: TextStyle(color: Colors.grey),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 25),
-
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18),
-            child: Text(
-              'ACCOUNT',
-              style: TextStyle(
-                color: Color(0xFF7357FF),
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
-
-          settingsTile(
-            icon: Icons.person_outline,
-            title: 'Edit Profile',
-            subtitle: 'Change your profile name',
-            onTap: editProfile,
-          ),
-
-          const Divider(indent: 18, endIndent: 18),
-
-          const Padding(
-            padding: EdgeInsets.all(18),
-            child: Text(
-              'PREFERENCES',
-              style: TextStyle(
-                color: Color(0xFF7357FF),
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
-
-          SwitchListTile(
-            secondary: const CircleAvatar(
-              backgroundColor: Color(0x267357FF),
-              child: Icon(
-                Icons.dark_mode,
-                color: Color(0xFF7357FF),
-              ),
-            ),
-            title: const Text('Dark Mode'),
-            subtitle: const Text('Change app appearance'),
-            value: darkMode,
-            activeThumbColor: const Color(0xFF7357FF),
-            onChanged: (value) {
-              setState(() => darkMode = value);
-              widget.onThemeChanged(value);
-            },
-          ),
-
-          SwitchListTile(
-            secondary: const CircleAvatar(
-              backgroundColor: Color(0x267357FF),
-              child: Icon(
-                Icons.notifications_active,
-                color: Color(0xFF7357FF),
-              ),
-            ),
-            title: const Text('Notifications'),
-            subtitle: const Text(
-              'Enable or disable notifications',
-            ),
-            value: notifications,
-            activeThumbColor: const Color(0xFF7357FF),
-            onChanged: (value) {
-              setState(() => notifications = value);
-            },
-          ),
-
-          const Divider(indent: 18, endIndent: 18),
-
-          const Padding(
-            padding: EdgeInsets.all(18),
-            child: Text(
-              'SECURITY',
-              style: TextStyle(
-                color: Color(0xFF7357FF),
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
-
-          settingsTile(
-            icon: Icons.lock_outline,
-            title: 'Privacy & Security',
-            subtitle: 'Manage your privacy',
-            onTap: showPrivacy,
-          ),
-
-          const Divider(indent: 18, endIndent: 18),
-
-          const Padding(
-            padding: EdgeInsets.all(18),
-            child: Text(
-              'ABOUT',
-              style: TextStyle(
-                color: Color(0xFF7357FF),
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
-
-          settingsTile(
-            icon: Icons.info_outline,
-            title: 'About NEXCHAT',
-            subtitle: 'Version 1.0.0',
-            onTap: () {
-              showAboutDialog(
-                context: context,
-                applicationName: 'NEXCHAT',
-                applicationVersion: '1.0.0',
-                applicationLegalese: '© 2026 NEXCHAT',
-                children: const [
-                  Text('Connect. Chat. Stay Together.'),
-                ],
-              );
-            },
-          ),
-
-          settingsTile(
-            icon: Icons.logout,
-            title: 'Logout',
-            subtitle: 'Sign out of your account',
-            iconColor: Colors.red,
-            onTap: logout,
-          ),
-
-          const SizedBox(height: 30),
-
-          const Center(
-            child: Text(
-              'NEXCHAT • CONNECT WITH EVERYONE',
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 11,
-                letterSpacing: 1,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 25),
-        ],
       ),
     );
   }
